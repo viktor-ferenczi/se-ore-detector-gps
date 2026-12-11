@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>oregps-probe</Id>
+  <RepoId>local/oregps-probe</RepoId>
+  <FriendlyName>Ore Detector GPS to Script probe (test only)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: checks the Ore Detector GPS to Script mod in game</Tooltip>
+  <Hidden>true</Hidden>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

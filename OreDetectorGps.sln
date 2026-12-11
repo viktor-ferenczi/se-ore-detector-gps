@@ -1,0 +1,29 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OreDetectorGps", "OreDetectorGps\OreDetectorGps.csproj", "{D4B1EA1D-7CA2-4F6B-8E65-7943BEFAB2C7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{1F45C54B-4910-48F5-A7FD-0C7966D6AC5C}"
+	ProjectSection(SolutionItems) = preProject
+		.gitignore = .gitignore
+		README.md = README.md
+		SteamDescription.txt = SteamDescription.txt
+		AGENTS.md = AGENTS.md
+		.github\copilot-instructions.md = .github\copilot-instructions.md
+		Directory.Build.props = Directory.Build.props
+		setup.py = setup.py
+		Clean.bat = Clean.bat
+		clean.sh = clean.sh
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D4B1EA1D-7CA2-4F6B-8E65-7943BEFAB2C7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D4B1EA1D-7CA2-4F6B-8E65-7943BEFAB2C7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D4B1EA1D-7CA2-4F6B-8E65-7943BEFAB2C7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D4B1EA1D-7CA2-4F6B-8E65-7943BEFAB2C7}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
