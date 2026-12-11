@@ -42,6 +42,7 @@ REMOTE = Path(os.environ.get("REMOTE_REPO", WORKSPACE / "se1/plugins/remote"))
 DIRECT_TRANSPORT = WORKSPACE / "se1/direct-transport"
 LOCAL_WORLD_MODS = WORKSPACE / "se1/worlds/octahedron/plugin/tests/local-world-mods"
 MAGNETAR = Path(os.environ.get("MAGNETAR", HOME / ".config/Magnetar"))
+# PULSAR_TEMPLATE: the Pulsar folder new client folders are made from (~/.config/Pulsar)
 DS64 = Path(
     os.environ.get(
         "DS64",
@@ -142,12 +143,16 @@ def prepare_client(world: Path, perf: Path | None, mode: str) -> Path:
             [
                 str(WORKSPACE / "testing/pulsar-dev-instances/new-pulsar-instance.sh"),
                 str(PULSAR),
-                str(HOME / ".config/Pulsar"),
+                os.environ.get("PULSAR_TEMPLATE", str(HOME / ".config/Pulsar")),
             ],
             check=True,
             stdout=subprocess.DEVNULL,
         )
-    legacy = PULSAR / "Legacy"
+    # The edition's config folder: Legacy, or Interim in older Pulsar folders
+    legacy = next(
+        (PULSAR / n for n in ("Legacy", "Interim") if (PULSAR / n / "Sources").exists()),
+        PULSAR / "Legacy",
+    )
     sources = legacy / "Sources/sources.xml"
     if not sources.exists():
         sources.parent.mkdir(parents=True, exist_ok=True)
