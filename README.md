@@ -1,141 +1,71 @@
-# Ore Detector Gps
+# Ore Detector GPS to Script
 
-This is a template repository to build new Space Engineers mods. It works on both Windows and Linux.
+A Space Engineers mod: ore detectors list the ores they found as GPS lines in their detailed
+info (`CustomInfo`), so programmable block scripts can read them and players can copy them into
+the GPS screen. The player-facing description, with a script example, is in
+[SteamDescription.txt](SteamDescription.txt).
 
-## Prerequisites
+## How it works
 
-- [Space Engineers](https://store.steampowered.com/app/244850/Space_Engineers/)
-- [Python 3.12](https://python.org) (requires 3.12 or newer, needed only for the project setup)
-- [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
-- [.NET Framework 4.8.1 Developer Pack](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net481) (Windows only, recommended for Visual Studio)
+- `OreGpsSession.cs`: the **Ore GPS lines** slider (the `OreGpsLines` terminal property, 0 to 100,
+  default 0) and the **Copy ore GPS** button, the mod storage of N, the network messages, and the
+  scan of each detector with N above 0 every 10 ± 1 seconds on the server (or the host).
+- `OreScan.cs`: the scan itself, on a worker thread. It is the game's ore detector query
+  (`MyDepositQuery`) reading only the 32 m cells within the detection sphere, with the voxel
+  map's rotation, as the Performance plugin's range fix does (SE-1607).
+- `OreGpsList.cs`: the latest unique positions (per voxel map, 32 m cell and ore) as GPS lines.
+- `OreDetectorLogic.cs`: hooks every ore detector up to the session component.
 
-The Mod SDK is **not** needed anymore, the project references the game assemblies from the
-game's own `Bin64` folder.
+The server keeps the lines and sends them to the clients; the clients send slider changes to the
+server, which takes them only from players with access to the block. Clients never scan.
 
-## Create your project
+### With the Performance plugin
 
-1. Click on **Use this template** (top right corner on GitHub) and follow the wizard to create your repository
-2. Clone your repository to have a local working copy
-3. Run `setup.py`, enter the name of your mod project in `CapitalizedWords` format
-4. Let `setup.py` auto-detect your install location or fill it in manually
-5. Open the solution in Visual Studio or Rider, or build it from the command line with `dotnet build`
-6. Build the solution, it links the `Mod` folder of the project into the local mods folder of the game (see the build log for the path)
-7. Add the local mod to a world you will use to test it during development
-8. Replace the contents of this file with the description of your mod intended for developers, link your workshop mod once it is published
-9. Write the code of your mod in the `Mod/Data/Scripts` folder of the project, follow the TODO comments, see tutorials and the source code of other mods as examples
-10. Fill the `SteamDescription.txt` file with the description intended for players (use this when you publish the mod)
-11. Create a good thumbnail image in `Mod/thumb.jpg` (use this when you publish the mod)
-12. After you first publish your mod, make sure to commit the `modinfo.sbmi` file created by SE in the `Mod` folder of the project to your repository
+If the [Performance](https://github.com/viktor-ferenczi/se-performance-improvements) plugin runs
+on the server (or the host) with its `OreDetectorModData` option on (the default), the mod asks
+the plugin for the ores instead of scanning. They meet through the mod API's message handlers
+(`MyAPIGateway.Utilities.SendModMessage`), with delegates of whitelisted types only:
 
-_Good luck!_
+- the mod sends `Action<Func<...>>` on id `266616070001`, the plugin answers with its query
+  function; the plugin also sends that function on `266616070002` when it starts, in case the mod
+  asked first;
+- the query function takes the detector's entity id, a callback per ore (voxel map id, cell,
+  material index, ore name, world position) and a done callback, and returns whether it started.
+  When it returns false, the mod scans by itself.
 
-## Remarks
+The plugin answers from the game's own ore detector scan where that runs for the detector (a
+local player in the detector's grid), and otherwise runs its range-only query. Either way the mod
+reads no voxels.
 
-### The project is for the IDE only
+Mod message `266616070003` with an `Action<string>` returns the mod's counters (scans, plugin
+queries, scan time); the tests use it.
 
-The game compiles the scripts under `Mod/Data/Scripts` itself when a world with the mod is loaded.
-The DLL built by this project is never used by the game, the project exists to have IDE support
-(code completion, navigation, refactoring) and compile checks. It references only the assemblies
-the game's mod compiler references, so the IDE does not offer APIs which are not available to mods.
+## Building
 
-The game compiles mods as C# 6, therefore the project is restricted to that language version.
-Only whitelisted APIs can be used from mods, the IDE cannot check that, the game will tell.
+The project was created from [se-mod-template](https://github.com/viktor-ferenczi/se-mod-template).
+Run `setup.py` once to point `Directory.Build.props.user` at your game folder, then build with
+`dotnet build`. The build only checks the scripts against the game's mod assemblies; the game
+compiles them itself (with its whitelist) and loads the `OreDetectorGps/Mod` folder, which the
+build links into the game's local mods folder.
 
-### Folder path overrides
+## Test
 
-`Directory.Build.props` **is** committed and declares the overridable folder paths with empty
-defaults:
+`tests/rig.py` loads a world with Earth (such as "Automatic Ore Pickup Test") with this working
+copy of the mod and the probe plugin in `tests/probe-plugin`, which prints PASS or FAIL lines:
 
-- `Bin64` — the folder containing `SpaceEngineers.exe`
-- `Mods` — the local mods folder of the game the `Mod` folder is linked into after each build
-
-It optionally imports `Directory.Build.props.user` from the repository root, which is **not
-committed** (matched by `*.user` in `.gitignore`), so each contributor keeps their own local
-paths there.
-
-To override a path manually, copy the first `PropertyGroup` of `Directory.Build.props` into
-`Directory.Build.props.user`, wrapped into a top-level `<Project>` element, and fill in your
-paths. `setup.py` writes that file for you with the auto-detected install location, creating
-it if needed and keeping any other overrides already in it.
-
-Leaving a path empty (or having no `Directory.Build.props.user` at all) falls back to the
-auto-detection in `Directory.Build.props`, which reads the Steam registry keys on Windows and
-the usual Steam locations on Linux, then resolves the game through Steam's `libraryfolders.vdf`,
-so installs on a secondary Steam library are found as well.
-
-The local mods folder defaults to `%AppData%\SpaceEngineers\Mods` on Windows. On Linux it is
-`~/.config/SpaceEngineers/Mods` if the game runs natively via [Pulsar](https://github.com/SpaceGT/Pulsar),
-otherwise the `Mods` folder inside the Proton prefix of the game (under `steamapps/compatdata/244850`
-of the Steam library holding the game). The native folder takes precedence if both exist.
-
-The build fails with a clear message if `Bin64` cannot be resolved, and warns instead of failing
-if the local mods folder cannot be resolved.
-
-### Deployment
-
-Each successful build makes sure the `Mod` folder of the project is linked into the local mods
-folder of the game as `<Mods>/<ModName>`. It is a directory junction on Windows and a symlink on
-Linux, so the game always loads your mod straight from your working copy. There is nothing to copy,
-just rebuild or reload the world after changing the code.
-
-A stale link (for example after moving the working copy) is recreated by the next build. A real
-folder with the same name is left untouched, the build reports its path instead.
-
-### Debugging your mod
-
-1. Enable the **Mod Debugging** plugin (`austinvaness/ModDebugBuild`) in Pulsar, it loads local mods in a debuggable mode
-2. Make sure the build linked the `Mod` folder into the local mods folder of the game (see the build log)
-3. Start the game via Pulsar, then attach the debugger of your IDE to the game process
-4. Load your test world, which has the in-development mod loaded from its local folder
-5. You should be able to set breakpoints in your mod's code now
-
-Remarks
-- Hot reloading (changing the code on the fly) may work, but is generally unreliable.
-- Debugging is compatible with the mod compilation cache of the Performance Improvements plugin.
-- On Linux the game runs on .NET 10 via Pulsar, debugging of mods there is not verified yet.
-
-### AI assisted mod development
-
-Please consider using [se-dev-skills](https://github.com/viktor-ferenczi/se-dev-skills/) for better outcomes.
-
-## Troubleshooting
-
-### The game does not pick up my source code changes
-
-Once the `Mod` folder is linked into the local mods folder of the game, the game loads the
-scripts from your working copy. You need to load a world which has your local mod included.
-The mod will not work in multiplayer until you publish it on Steam.
-
-If the link is missing or stale, then rebuild the project and look for the deployment message in
-the build log. If a real folder with the mod's name exists in the local mods folder (for example a
-copy of the mod), then delete it first, the build never touches it.
-
-### Accidentally deleted the `modinfo.sbmi` file
-
-Recreate the file from this template, fill the missing IDs accordingly:
-
-```xml
-<?xml version="1.0"?>
-<MyObjectBuilder_ModInfo xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <SteamIDOwner>YOUR-STEAM-ID</SteamIDOwner>
-  <WorkshopId>0</WorkshopId>
-  <WorkshopIds>
-    <WorkshopId>
-      <Id>WORKSHOP-ID-OF-YOUR-MOD</Id>
-      <ServiceName>Steam</ServiceName>
-    </WorkshopId>
-  </WorkshopIds>
-</MyObjectBuilder_ModInfo>
+```bash
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py offline <world> [--perf <Performance checkout>]
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py ds <world> [--perf <Performance checkout>]
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py offline <world> --bench 120 [--perf ...]
 ```
 
-You can get the IDs from the Steam URLs. Your Steam profile link has your Steam ID in it. The link to your mod has an `id` URL parameter.
+`offline` is a headless Pulsar client playing alone; `ds` is an isolated Magnetar server with a
+client that has no Performance plugin. `--perf` adds the Performance plugin with its default
+options (to the server in `ds`). `--bench` measures the worker CPU of a 250 m detector's scans.
+It needs the CometWorks workspace (`testing/parallel-test-work` for the slot, the Remote and
+Direct Transport checkouts, and `local-world-mods` from CometWorks/worlds); see the docstring of
+`tests/rig.py`.
 
-### The debugger does not stop at my breakpoints
+## License
 
-The path of the source file in your IDE must be the same as the path of the same files in your local mods folder.
-
-If they do not match (you copied the source files instead of linking the folder), then the IDE won't be able to pair up the source files, therefore cannot establish the breakpoints in the assembly at runtime.
-
-### Clean build
-
-Run `clean.sh` (Linux) or `Clean.bat` (Windows) to delete the `bin` and `obj` folders, then rebuild.
+TODO

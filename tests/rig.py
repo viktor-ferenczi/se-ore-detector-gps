@@ -120,7 +120,7 @@ def copy_world(world: Path, target: Path, online: bool) -> None:
     shutil.copytree(world, target, ignore=shutil.ignore_patterns("Backup"))
     item = (
         f'<ModItem FriendlyName="Ore Detector GPS to Script"><Name>{MOD_ID}.sbm</Name>'
-        f"<PublishedFileId>{MOD_ID}</PublishedFileId><IsDependency>false</IsDependency></ModItem>"
+        f"<PublishedFileId>{MOD_ID}</PublishedFileId><PublishedServiceName>Steam</PublishedServiceName></ModItem>"
     )
     for name in ("Sandbox.sbc", "Sandbox_config.sbc"):
         path = target / name

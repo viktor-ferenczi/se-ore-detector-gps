@@ -1,54 +1,53 @@
-[h1]Ore Detector Gps[/h1]
+[h1]Ore Detector GPS to Script[/h1]
 
-TODO: Describe your mod here, don't forget to change the title above. Copy this description to Steam when you publish your mod.
+Ore detectors list the ores they found as GPS lines in their detailed info, so programmable block scripts can read them, and players can copy them into the GPS screen.
 
 [h2]How to use[/h2]
 [list]
-[*] Add this mod to your world.
-[*] ...
-[*] ...
+[*] Add the mod to your world.
+[*] Open the terminal of an ore detector and set [b]Ore GPS lines[/b] to the number of ore positions to keep, 1 to 100. It is 0 by default, which turns the feature off for that detector.
+[*] Every 10 seconds the detector looks for ore within its range and keeps the latest positions it found, one GPS line each, under "Ore GPS:" in its detailed info.
+[*] Press [b]Copy ore GPS[/b] to copy the lines, then [b]From clipboard[/b] in the GPS screen adds them all.
 [/list]
+
+The detector has to be working (built, powered and on). It does not need a pilot or an antenna, and the lines keep updating while nobody is near.
+
+Each line is a GPS in the game's own format, named after the ore:
+[code]GPS:Iron:-35221.18:-21765.35:-52342.05:[/code]
+
+The same position (32 m area and ore) is listed once. A new one goes to the end of the list, and the oldest drop off once the list is full.
+
+[h2]Reading the lines from a script[/h2]
+The lines are in the ore detector's [code]CustomInfo[/code]. A script can also set the number of lines with the [code]OreGpsLines[/code] property:
+
+[code]
+IMyOreDetector detector = GridTerminalSystem.GetBlockWithName("Ore Detector") as IMyOreDetector;
+detector.SetValueFloat("OreGpsLines", 20); // keep the 20 latest
+
+foreach (string line in detector.CustomInfo.Split('\n'))
+{
+    MyWaypointInfo ore;
+    if (MyWaypointInfo.TryParse(line, out ore))
+        Echo(ore.Name + " at " + ore.Coords);
+}
+[/code]
+
+[code]ore.Name[/code] is the ore (Iron, Nickel, Gold, Ice and so on) and [code]ore.Coords[/code] its world position. The list is refreshed every 10 seconds, so there is no point reading it more often.
 
 [h2]Compatibility[/h2]
 [list]
-[*] Works in both single and multiplayer.
-[*] Works in both creative and survival game.
+[*] Works in single player, in hosted (friends) games and on dedicated servers, with no plugin needed by the server or the players.
+[*] Works with planets and asteroids, also with modded ores.
+[*] Survival and creative.
 [/list]
 
-[h2]How to test[/h2]
+[h2]Multiplayer[/h2]
+The server does the ore detection. Players see the slider, the lines and the copy button like in single player. Only players with access to the ore detector can change its number of lines. The number is saved with the block.
 
-[b]Test world:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=1234]TODO: Fix URL and title[/url]
+[h2]Performance[/h2]
+The ore detection runs in the background, on worker threads, and reads only the voxels within the detector's range. A 250 m detector on a planet costs a few milliseconds of background CPU every 10 seconds. Ore detectors with 0 lines cost nothing.
 
-[b]Test blueprint:[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=1234]TODO: Fix URL and title[/url]
-
-[h2]Theory of operation[/h2]
-This mod 
-[list]
-[*] ...
-[*] ...
-[/list]
-
-[h2]Configuration[/h2]
-The mod generates a [code]OreDetectorGps.ini[/code] file under the [code]Storage[/code] folder of your world when it is first loaded. 
-Look into that file for documentation of all settings. 
-Uncomment the settings you want to change, the ones with default values are written as commented out (#).
-
-[h2]Known issues[/h2]
-[list]
-[*] ...
-[*] ...
-[/list]
-
-[h2]Troubleshooting[/h2]
-[list]
-[*] ...
-[*] ...
-[/list]
+With the [url=https://github.com/viktor-ferenczi/se-performance-improvements]Performance Improvements[/url] plugin on the server (or the host), the mod takes the ores from the plugin instead of reading the voxels itself. Where the game already scans for an ore detector (in single player while you sit in that ship), the mod gets the results of that scan for free.
 
 [h2]Source code[/h2]
-[url=https://github.com/your-username/mod-repo-name]GitHub Repository[/url]
-
-[h2]Support / Help[/h2]
-[list]
-[*] [url=https://discord.gg/XYZ]Your Discord Server[/url]
-[/list]
+TODO: link the GitHub repository once it is public
