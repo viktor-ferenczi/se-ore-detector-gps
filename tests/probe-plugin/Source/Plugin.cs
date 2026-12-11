@@ -354,7 +354,8 @@ public static class Probe
                 new MyObjectBuilder_Cockpit
                 {
                     SubtypeName = "LargeBlockCockpitSeat",
-                    Min = new SerializableVector3I(0, 0, 2),
+                    // Clear of the ore detector, which is 1 x 1 x 2
+                    Min = new SerializableVector3I(0, 0, 3),
                     IntegrityPercent = 1,
                     BuildPercent = 1,
                     Owner = owner,
