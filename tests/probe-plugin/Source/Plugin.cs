@@ -417,11 +417,7 @@ public void Main(string argument, UpdateType updateSource)
             yield return null;
 
         var stats = ModStats();
-        Check(
-            "mod loaded",
-            stats != null && Control(PropertyId) != null && Control(CopyId) != null,
-            $"stats {(stats == null ? "none" : "answered")}, controls {Control(PropertyId) != null} {Control(CopyId) != null}"
-        );
+        Check("mod loaded", stats != null, $"stats {(stats == null ? "none" : "answered")}");
         if (stats == null)
             yield break;
 
@@ -448,7 +444,13 @@ public void Main(string argument, UpdateType updateSource)
         foreach (var _ in Wait(2))
             yield return null;
         var detector = Detector(grid);
-        Check("detector working", detector.IsWorking, $"IsWorking {detector.IsWorking}");
+        Check(
+            "detector working, controls",
+            detector.IsWorking
+                && Control(PropertyId)?.IsVisible(detector) == true
+                && Control(CopyId)?.IsVisible(detector) == true,
+            $"IsWorking {detector.IsWorking}, slider {Control(PropertyId) != null}, button {Control(CopyId) != null}"
+        );
         var property = Property(detector);
         Check(
             "slider default 0",

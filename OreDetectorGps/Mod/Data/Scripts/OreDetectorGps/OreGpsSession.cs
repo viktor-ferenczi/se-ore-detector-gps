@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using Sandbox.Definitions;
 using Sandbox.Game.EntityComponents;
 using Sandbox.ModAPI;
-using Sandbox.ModAPI.Interfaces;
 using Sandbox.ModAPI.Interfaces.Terminal;
 using VRage.Game.Components;
 using VRage.Utils;
@@ -387,8 +387,20 @@ namespace OreDetectorGps
 
                 detector.NextScan =
                     now + PeriodSeconds + (random.NextDouble() * 2.0 - 1.0) * JitterSeconds;
-                if (detector.Block.IsWorking)
+                if (!detector.Block.IsWorking)
+                    continue;
+
+                try
+                {
                     Scan(pair.Key, detector);
+                }
+                catch (Exception e)
+                {
+                    detector.Busy = false;
+                    MyLog.Default.WriteLineAndConsole(
+                        "Ore Detector GPS to Script: scan failed: " + e
+                    );
+                }
             }
         }
 
@@ -435,7 +447,7 @@ namespace OreDetectorGps
             }
 
             var block = detector.Block;
-            var scan = new OreScan(block.GetPosition(), block.GetValueFloat("Range"));
+            var scan = new OreScan(block.GetPosition(), Radius(block));
             if (scan.Empty)
             {
                 Finish(entityId, scan.Found);
@@ -452,6 +464,13 @@ namespace OreDetectorGps
                     Finish(entityId, scan.Found);
                 }
             );
+        }
+
+        // The detection radius: Range is in percent of the definition's maximum
+        private static double Radius(IMyOreDetector block)
+        {
+            var definition = block.SlimBlock.BlockDefinition as MyOreDetectorDefinition;
+            return definition == null ? 0 : block.Range * 0.01 * definition.MaximumRange;
         }
 
         // On the main thread, once per scan
