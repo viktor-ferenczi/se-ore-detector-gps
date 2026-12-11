@@ -67,4 +67,4 @@ Direct Transport checkouts, and `local-world-mods` from CometWorks/worlds); see 
 
 ## License
 
-TODO
+MIT, see [LICENSE](LICENSE).
