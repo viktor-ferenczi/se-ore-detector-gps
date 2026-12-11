@@ -99,12 +99,6 @@ namespace OreDetectorGps
             MyAPIGateway.Utilities.SendModMessage(PluginRequestId, pluginSetter);
         }
 
-        public override void BeforeStart()
-        {
-            if (!isServer)
-                Send(new Message { Kind = MessageKind.Hello });
-        }
-
         protected override void UnloadData()
         {
             MyAPIGateway.Multiplayer.UnregisterSecureMessageHandler(Channel, OnMessage);
@@ -189,10 +183,12 @@ namespace OreDetectorGps
                 if (count > 0)
                     Apply(detector, count);
             }
-            else
+            else if (detector.Count == 0)
             {
-                // A grid streamed in later: ask for its state
-                Send(new Message { Kind = MessageKind.Hello, EntityId = block.EntityId });
+                // The mod storage comes with the grid, the lines from the server
+                detector.Count = ReadCount(block);
+                if (detector.Count != 0)
+                    Send(new Message { Kind = MessageKind.Hello, EntityId = block.EntityId });
             }
         }
 
@@ -543,16 +539,8 @@ namespace OreDetectorGps
             switch (message.Kind)
             {
                 case MessageKind.Hello:
-                    if (message.EntityId != 0)
-                    {
-                        detectors.TryGetValue(message.EntityId, out detector);
-                        Send(State(message.EntityId, detector), sender);
-                        break;
-                    }
-
-                    foreach (var pair in detectors)
-                        if (pair.Value.Count != 0)
-                            Send(State(pair.Key, pair.Value), sender);
+                    detectors.TryGetValue(message.EntityId, out detector);
+                    Send(State(message.EntityId, detector), sender);
                     break;
 
                 case MessageKind.Set:

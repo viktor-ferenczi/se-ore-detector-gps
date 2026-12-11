@@ -4,7 +4,7 @@ namespace OreDetectorGps
 {
     public enum MessageKind
     {
-        // Client to server: send me the state of every detector with lines
+        // Client to server: send me the state of a detector
         Hello = 1,
 
         // Client to server: set N of a detector
