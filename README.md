@@ -23,9 +23,9 @@ server, which takes them only from players with access to the block. Clients nev
 
 The game scans for an ore detector itself (for the HUD markers) only where a local player
 controls its grid: offline, or on the host while sitting in that grid. There the
-[Performance](https://github.com/viktor-ferenczi/se-performance-improvements) plugin, with its
-`FixOreDetector` option on (the default), gives the mod that scan's ores, so the voxels are read
-only once. They meet through the mod API's message handlers
+[Performance](https://github.com/viktor-ferenczi/se-performance-improvements) client plugin, with
+its `FixOreDetector` option on (its default), gives the mod that scan's ores, so the voxels are
+read only once. They meet through the mod API's message handlers
 (`MyAPIGateway.Utilities.SendModMessage`), with delegates of whitelisted types only:
 
 - the mod sends `Action<Func<...>>` on id `266616070001`, the plugin answers with its query
@@ -55,7 +55,7 @@ copy of the mod and the probe plugin in `tests/probe-plugin`, which prints PASS 
 ```bash
 ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py offline <world> [--perf <Performance checkout>]
 ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py ds <world> [--perf <Performance checkout>]
-ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py offline <world> --bench 120 [--perf ...]
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py offline <world> --bench 120
 ```
 
 `offline` is a headless Pulsar client playing alone; `ds` is an isolated Magnetar server with a

@@ -409,10 +409,10 @@ namespace OreDetectorGps
             if (plugin != null)
             {
                 var found = new List<FoundOre>();
-                bool started;
+                bool served;
                 try
                 {
-                    started = plugin(
+                    served = plugin(
                         entityId,
                         (voxelMap, x, y, z, material, ore, position) =>
                             found.Add(
@@ -433,10 +433,10 @@ namespace OreDetectorGps
                             + e
                     );
                     plugin = null;
-                    started = false;
+                    served = false;
                 }
 
-                if (started)
+                if (served)
                 {
                     pluginQueries++;
                     return;

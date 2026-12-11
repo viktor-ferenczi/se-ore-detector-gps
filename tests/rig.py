@@ -3,7 +3,7 @@ and the probe in probe-plugin, and prints the probe's PASS and FAIL lines.
 
     ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py offline <world> [--perf DIR]
     ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py ds <world> [--perf DIR]
-    ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py offline <world> --bench 120 [--perf DIR]
+    ORE_SLOT=<slot> uv run --no-project --with httpx python3 tests/rig.py offline <world> --bench 120
 
 offline  a headless Pulsar client loads the world as a single player game
 ds       an isolated Magnetar server with DirectTransport, and the same client joining it with no
@@ -11,7 +11,7 @@ ds       an isolated Magnetar server with DirectTransport, and the same client j
 --perf   a Performance plugin checkout (client plugin offline, server plugin on the server),
          with its default options; without it, no Performance at all
 --bench  seconds of the cost measurement instead of the checks: a 250 m detector with 100
-         lines, the worker CPU of its scans goes to cost.tsv
+         lines, the worker CPU of the mod's scans goes to cost.tsv
 --cpus   pins the client (offline) to these CPUs, e.g. 0-11
 --spot   one of the Earth spots earth0..earth5 of the Performance ore detector rig (earth1)
 
@@ -21,6 +21,11 @@ local-world-mods test plugin of CometWorks/worlds on the server. Needs the Remot
 DirectTransport checkouts of the workspace and a world with Earth, such as the
 "Automatic Ore Pickup Test" world. Slot rules: testing/parallel-test-work/README.md in the
 workspace. Results go to ~/.se-test/<task>-results/<tag>.
+
+Environment, for hosts laid out differently: SE_WORKSPACE (~/ws/se), REMOTE_REPO, MAGNETAR
+(~/.config/Magnetar), PULSAR_TEMPLATE (~/.config/Pulsar), GAME_CFG (the SpaceEngineers.cfg new
+clients start from), BIN64 (the game's Bin64, passed to Pulsar), DS64 and DS_CFG (the dedicated
+server's files and config).
 """
 
 import argparse
@@ -150,7 +155,11 @@ def prepare_client(world: Path, perf: Path | None, mode: str) -> Path:
         )
     # The edition's config folder: Legacy, or Interim in older Pulsar folders
     legacy = next(
-        (PULSAR / n for n in ("Legacy", "Interim") if (PULSAR / n / "Sources").exists()),
+        (
+            PULSAR / n
+            for n in ("Legacy", "Interim")
+            if (PULSAR / n / "Sources").exists()
+        ),
         PULSAR / "Legacy",
     )
     sources = legacy / "Sources/sources.xml"
@@ -236,9 +245,7 @@ def prepare_server(world: Path, perf: Path | None) -> None:
     register_source(
         sources, "direct-transport", DIRECT_TRANSPORT, "DirectTransportServer.xml"
     )
-    register_source(
-        sources, "local-world-mods", LOCAL_WORLD_MODS, "LocalWorldMods.xml"
-    )
+    register_source(sources, "local-world-mods", LOCAL_WORLD_MODS, "LocalWorldMods.xml")
     ids = ["direct-transport", "oregps-probe", "local-world-mods"]
     if perf is not None:
         register_source(sources, PERFORMANCE_SERVER_ID, perf, "PerformanceServer.xml")
@@ -369,7 +376,9 @@ def run_offline(args, api_class, out: Path) -> bool:
     )  # fmt: skip
     try:
         api = api_class(
-            f"http://127.0.0.1:{REMOTE_PORT}", username="admin", password="SpaceEngineers"
+            f"http://127.0.0.1:{REMOTE_PORT}",
+            username="admin",
+            password="SpaceEngineers",
         )
         # run-bench.sh may wait up to two hours for the machine
         deadline = time.monotonic() + 1800 + (7200 if args.bench else 0)
@@ -437,7 +446,9 @@ def run_ds(args, api_class, out: Path) -> bool:
             stdout=open(APPDATA / "launch.out", "w"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
         )  # fmt: skip
         api = api_class(
-            f"http://127.0.0.1:{REMOTE_PORT}", username="admin", password="SpaceEngineers"
+            f"http://127.0.0.1:{REMOTE_PORT}",
+            username="admin",
+            password="SpaceEngineers",
         )
         deadline = time.monotonic() + 1800
         while (
@@ -462,7 +473,11 @@ def run_ds(args, api_class, out: Path) -> bool:
         kill(server)
         shutil.copytree(SERVER_PROBE, out / "server", dirs_exist_ok=True)
         shutil.copytree(CLIENT_PROBE, out / "client", dirs_exist_ok=True)
-        for log in [*DS_DATA.glob("*.log"), DS_ROOT / "server.log", *DS_CONFIG.glob("info*.log")]:
+        for log in [
+            *DS_DATA.glob("*.log"),
+            DS_ROOT / "server.log",
+            *DS_CONFIG.glob("info*.log"),
+        ]:
             shutil.copy(log, out / "server" / log.name)
         for log in APPDATA.glob("*.log"):
             shutil.copy(log, out / "client" / log.name)
