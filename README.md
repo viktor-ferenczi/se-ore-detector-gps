@@ -21,21 +21,20 @@ server, which takes them only from players with access to the block. Clients nev
 
 ### With the Performance plugin
 
-If the [Performance](https://github.com/viktor-ferenczi/se-performance-improvements) plugin runs
-on the server (or the host) with its `OreDetectorModData` option on (the default), the mod asks
-the plugin for the ores instead of scanning. They meet through the mod API's message handlers
+The game scans for an ore detector itself (for the HUD markers) only where a local player
+controls its grid: offline, or on the host while sitting in that grid. There the
+[Performance](https://github.com/viktor-ferenczi/se-performance-improvements) plugin, with its
+`FixOreDetector` option on (the default), gives the mod that scan's ores, so the voxels are read
+only once. They meet through the mod API's message handlers
 (`MyAPIGateway.Utilities.SendModMessage`), with delegates of whitelisted types only:
 
 - the mod sends `Action<Func<...>>` on id `266616070001`, the plugin answers with its query
   function; the plugin also sends that function on `266616070002` when it starts, in case the mod
   asked first;
 - the query function takes the detector's entity id, a callback per ore (voxel map id, cell,
-  material index, ore name, world position) and a done callback, and returns whether it started.
-  When it returns false, the mod scans by itself.
-
-The plugin answers from the game's own ore detector scan where that runs for the detector (a
-local player in the detector's grid), and otherwise runs its range-only query. Either way the mod
-reads no voxels.
+  material index, ore name, world position) and a done callback, and returns whether it served
+  the query. When it returns false, which is always the case on a dedicated server, the mod
+  scans by itself.
 
 Mod message `266616070003` with an `Action<string>` returns the mod's counters (scans, plugin
 queries, scan time); the tests use it.

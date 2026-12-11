@@ -21,10 +21,9 @@ namespace OreDetectorGps
     // copies them with the "Copy ore GPS" button and pastes them into the GPS screen.
     //
     // The server, or the host of an offline or hosted game, scans for every detector with N above
-    // 0 while it works, whether anybody is near or not. The scan runs on a worker thread. With
-    // the Performance plugin present and its OreDetectorModData option on, the plugin serves the
-    // ores instead, from the game's own ore detector scan where that runs, so the mod reads no
-    // voxels itself.
+    // 0 while it works, whether anybody is near or not. The scan runs on a worker thread. Where
+    // the game scans for the same detector anyway (the host sits in its grid), the Performance
+    // plugin, if present, gives the mod that scan's ores, so the voxels are read only once.
     //
     // The custom info is not synced, every game builds its own: the server sends N and the lines
     // to the clients, and the clients send their slider changes to the server, which takes them

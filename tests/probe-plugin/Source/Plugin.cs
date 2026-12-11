@@ -32,8 +32,8 @@ namespace OreGpsProbe;
 //  - offline (a game that is its own server, with a local player): builds an ore detector with
 //    a PB at ORE_PROBE_SPOT and checks the lines, the PB, the mod storage, the scan period, the
 //    copy button, trimming and turning it off. Checks which source served the ores: the mod's
-//    own scan without the Performance plugin, the plugin with it, and with it, the game's own
-//    ore detector scan while the player sits in the grid's cockpit.
+//    own scan, with the Performance plugin refusing if it is loaded, and with the plugin, the
+//    game's own ore detector scan while the player sits in the grid's cockpit.
 //  - dedicated server: builds detectors A (the player's, 5 lines, with a PB), B (nobody's) and
 //    C (someone else's) once a player is in, then follows what the client does to B and C.
 //  - client of a dedicated server: checks what it sees and what its slider changes do.
@@ -508,7 +508,11 @@ public void Main(string argument, UpdateType updateSource)
             read.Count != 0 && read.SequenceEqual(GpsLines(detector)),
             $"the script copied {read.Count} GPS lines of {GpsLines(detector).Count}"
         );
-        Check("saved in mod storage", Stored(detector) == "100", $"stored {Stored(detector) ?? "nothing"}");
+        Check(
+            "saved in mod storage",
+            Stored(detector) == "100",
+            $"stored {Stored(detector) ?? "nothing"}"
+        );
 
         var copied = PressCopy(detector);
         Check(
@@ -524,13 +528,20 @@ public void Main(string argument, UpdateType updateSource)
         var after = ModStats();
         double Delta(string name) => after[name] - before[name];
         var scans = Delta("ownScans") + Delta("pluginQueries");
-        Check("scan period", scans is >= 3 and <= 5, $"{scans} scans in {F(Clock.Elapsed.TotalSeconds - setAt)} s");
+        Check(
+            "scan period",
+            scans is >= 3 and <= 5,
+            $"{scans} scans in {F(Clock.Elapsed.TotalSeconds - setAt)} s"
+        );
         var jobs = JobsOf(detector.EntityId).jobs;
         if (Expect == "plugin")
             Check(
-                "plugin served, no mod scan",
-                Delta("ownScans") == 0 && Delta("pluginQueries") >= 3 && PluginCounter("Started") >= 3,
-                $"mod scans {Delta("ownScans")}, plugin queries {Delta("pluginQueries")}, refused {Delta("pluginRefusals")}; plugin started {PluginCounter("Started")}, from the game's scan {PluginCounter("FromScan")}; game query jobs {jobs}"
+                "plugin refused, mod scanned",
+                Delta("ownScans") >= 3
+                    && Delta("pluginQueries") == 0
+                    && Delta("pluginRefusals") >= 3
+                    && jobs == 0,
+                $"mod scans {Delta("ownScans")}, plugin queries {Delta("pluginQueries")}, refused {Delta("pluginRefusals")}; from the game's scan {PluginCounter("FromScan")}; game query jobs {jobs}"
             );
         else
             Check(
@@ -547,12 +558,15 @@ public void Main(string argument, UpdateType updateSource)
             yield return null;
         if (character != null)
             cockpit.RequestUse(VRage.Game.Entity.UseObject.UseActionEnum.Manipulate, character);
-        for (var frame = 0; frame < 60 * 10 && MySession.Static.ControlledEntity != cockpit; frame++)
+        for (
+            var frame = 0;
+            frame < 60 * 10 && MySession.Static.ControlledEntity != cockpit;
+            frame++
+        )
             yield return null;
         Log($"seated: {MySession.Static.ControlledEntity == cockpit}");
         foreach (var _ in Wait(12))
             yield return null;
-        var seatedStarted = PluginCounter("Started");
         var seatedFromScan = PluginCounter("FromScan");
         var seatedMod = Stat("ownScans");
         var seatedJobs = JobsOf(detector.EntityId).jobs;
@@ -562,10 +576,9 @@ public void Main(string argument, UpdateType updateSource)
             Check(
                 "seated: from the game's scan",
                 MySession.Static.ControlledEntity == cockpit
-                    && PluginCounter("Started") == seatedStarted
                     && PluginCounter("FromScan") - seatedFromScan >= 2
                     && Stat("ownScans") == seatedMod,
-                $"plugin started {PluginCounter("Started") - seatedStarted}, from the game's scan {PluginCounter("FromScan") - seatedFromScan}, mod scans {Stat("ownScans") - seatedMod}; game query jobs {JobsOf(detector.EntityId).jobs - seatedJobs} (the HUD's own) in 32 s"
+                $"from the game's scan {PluginCounter("FromScan") - seatedFromScan}, mod scans {Stat("ownScans") - seatedMod}; game query jobs {JobsOf(detector.EntityId).jobs - seatedJobs} (the HUD's own) in 32 s"
             );
         else
             Check(
@@ -581,7 +594,8 @@ public void Main(string argument, UpdateType updateSource)
         var trimmed = GpsLines(detector);
         Check(
             "trim to 3",
-            trimmed.SequenceEqual(kept.Skip(Math.Max(0, kept.Count - 3))) && Stored(detector) == "3",
+            trimmed.SequenceEqual(kept.Skip(Math.Max(0, kept.Count - 3)))
+                && Stored(detector) == "3",
             $"{kept.Count} lines -> {trimmed.Count}, the newest kept, stored {Stored(detector)}"
         );
 
@@ -599,22 +613,18 @@ public void Main(string argument, UpdateType updateSource)
     private static IEnumerable Bench(MyOreDetector detector, ITerminalProperty<float> property)
     {
         var before = ModStats();
-        var jobsBefore = JobsOf(detector.EntityId);
         var start = Clock.Elapsed.TotalSeconds;
         property.SetValue(detector, 100f);
         foreach (var _ in Wait(BenchSeconds))
             yield return null;
         var seconds = Clock.Elapsed.TotalSeconds - start;
         var after = ModStats();
-        var jobs = JobsOf(detector.EntityId);
         var scans = after["ownScans"] - before["ownScans"];
         var queries = after["pluginQueries"] - before["pluginQueries"];
-        // The mod's own scans time themselves; the plugin's go through the game's query jobs
-        var ms =
-            Expect == "plugin"
-                ? (jobs.ticks - jobsBefore.ticks) * 1000.0 / Stopwatch.Frequency
-                : after["scanMs"] - before["scanMs"];
-        var count = Expect == "plugin" ? queries : scans;
+        // The mod's own scans time themselves; the plugin serves only from the game's HUD scan,
+        // which doesn't run here
+        var ms = after["scanMs"] - before["scanMs"];
+        var count = scans;
         File.WriteAllText(
             Path.Combine(Dir, "cost.tsv"),
             "source\tscans\tworker_ms\tms_per_scan\tms_per_s\tlines\n"
@@ -622,8 +632,8 @@ public void Main(string argument, UpdateType updateSource)
         );
         Check(
             "bench",
-            count >= BenchSeconds / 12 && (Expect == "plugin" ? scans == 0 : queries == 0),
-            $"{count} scans by the {Expect} in {F(seconds)} s, {ms / Math.Max(1, count):F2} ms worker CPU each, {ms / seconds:F2} ms per second"
+            count >= BenchSeconds / 12 && queries == 0,
+            $"{count} scans by the mod in {F(seconds)} s, {ms / Math.Max(1, count):F2} ms worker CPU each, {ms / seconds:F2} ms per second"
         );
     }
 
@@ -655,7 +665,11 @@ public void Main(string argument, UpdateType updateSource)
         Check(
             "server: mod and plugin",
             stats != null
-                && (Expect == "plugin" ? plugin && stats["plugin"] == 1 : !plugin && stats["plugin"] == 0),
+                && (
+                    Expect == "plugin"
+                        ? plugin && stats["plugin"] == 1
+                        : !plugin && stats["plugin"] == 0
+                ),
             $"expected {Expect}, stats {(stats == null ? "none" : "answered")}, Performance OreModData {(plugin ? "loaded" : "not loaded")}"
         );
 
@@ -663,9 +677,31 @@ public void Main(string argument, UpdateType updateSource)
         var side = Vector3D.CalculatePerpendicularVector(up);
         var other = MySession.Static.Players.CreateNewIdentity("OreGpsOther").IdentityId;
         var player = MySession.Static.Players.GetOnlinePlayers().First().Identity.IdentityId;
-        var a = Spawn("OreGpsA", spot + up * 6, up, player, MyOwnershipShareModeEnum.All, 150f, ReaderScript);
-        var b = Spawn("OreGpsB", spot + up * 6 + side * 12, up, 0, MyOwnershipShareModeEnum.All, 150f);
-        var c = Spawn("OreGpsC", spot + up * 6 + side * 24, up, other, MyOwnershipShareModeEnum.None, 150f);
+        var a = Spawn(
+            "OreGpsA",
+            spot + up * 6,
+            up,
+            player,
+            MyOwnershipShareModeEnum.All,
+            150f,
+            ReaderScript
+        );
+        var b = Spawn(
+            "OreGpsB",
+            spot + up * 6 + side * 12,
+            up,
+            0,
+            MyOwnershipShareModeEnum.All,
+            150f
+        );
+        var c = Spawn(
+            "OreGpsC",
+            spot + up * 6 + side * 24,
+            up,
+            other,
+            MyOwnershipShareModeEnum.None,
+            150f
+        );
         foreach (var _ in Wait(2))
             yield return null;
         var da = Detector(a);
@@ -714,9 +750,13 @@ public void Main(string argument, UpdateType updateSource)
         var jobs = JobsOf(da.EntityId).jobs + JobsOf(db.EntityId).jobs;
         if (Expect == "plugin")
             Check(
-                "server: plugin served, no mod scan",
-                Delta("ownScans") == 0 && Delta("pluginQueries") >= 2 && PluginCounter("Started") >= 2 && PluginCounter("FromScan") == 0,
-                $"mod scans {Delta("ownScans")}, plugin queries {Delta("pluginQueries")}, refused {Delta("pluginRefusals")}; plugin started {PluginCounter("Started")}, from the game's scan {PluginCounter("FromScan")}; game query jobs {jobs}"
+                "server: plugin refused, mod scanned",
+                Delta("ownScans") >= 2
+                    && Delta("pluginQueries") == 0
+                    && Delta("pluginRefusals") >= 2
+                    && PluginCounter("FromScan") == 0
+                    && jobs == 0,
+                $"mod scans {Delta("ownScans")}, plugin queries {Delta("pluginQueries")}, refused {Delta("pluginRefusals")}; from the game's scan {PluginCounter("FromScan")}; game query jobs {jobs}"
             );
         else
             Check(

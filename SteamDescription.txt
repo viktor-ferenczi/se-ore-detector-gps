@@ -47,7 +47,7 @@ The server does the ore detection. Players see the slider, the lines and the cop
 [h2]Performance[/h2]
 The ore detection runs in the background, on worker threads, and reads only the voxels within the detector's range. A 250 m detector on a planet costs about 30 milliseconds of background CPU every 10 seconds. Ore detectors with 0 lines cost nothing.
 
-With the [url=https://github.com/viktor-ferenczi/se-performance-improvements]Performance Improvements[/url] plugin on the server (or the host), the mod takes the ores from the plugin instead of reading the voxels itself. Where the game already scans for an ore detector (in single player while you sit in that ship), the mod gets the results of that scan for free. Elsewhere it costs about the same as without the plugin.
+With the [url=https://github.com/viktor-ferenczi/se-performance-improvements]Performance Improvements[/url] plugin, where the game already scans for an ore detector (in single player, or as the host, while you sit in that ship), the mod takes the results of that scan instead of scanning again. Everywhere else, and on dedicated servers, it works the same with or without the plugin.
 
 [h2]Source code[/h2]
 TODO: link the GitHub repository once it is public
