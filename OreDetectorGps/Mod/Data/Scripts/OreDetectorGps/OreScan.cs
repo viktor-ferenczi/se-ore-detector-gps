@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Sandbox.Definitions;
 using Sandbox.Game.Entities;
+using VRage.ModAPI;
 using VRage.Voxels;
 using VRageMath;
 
@@ -30,6 +31,10 @@ namespace OreDetectorGps
         private struct Target
         {
             public MyVoxelBase VoxelMap;
+
+            // Through the mod API: MyVoxelBase.Storage is the game's own interface, which the mod
+            // whitelist prohibits
+            public IMyStorage Storage;
             public Vector3D Center;
             public Vector3I MinCell;
             public Vector3I MaxCell;
@@ -63,7 +68,7 @@ namespace OreDetectorGps
                 // planet (MyVoxelPhysics, whose root is the planet)
                 if (
                     voxelMap.RootVoxel != voxelMap
-                    || voxelMap.Storage == null
+                    || ((IMyVoxelBase)voxelMap).Storage == null
                     || voxelMap.MarkedForClose
                 )
                     continue;
@@ -101,6 +106,7 @@ namespace OreDetectorGps
             var target = new Target
             {
                 VoxelMap = voxelMap,
+                Storage = ((IMyVoxelBase)voxelMap).Storage,
                 Position = voxelMap.PositionComp.GetPosition(),
                 SizeHalf = voxelMap.SizeInMetresHalf,
                 StorageMin = voxelMap.StorageMin,
@@ -111,7 +117,7 @@ namespace OreDetectorGps
                 + voxelMap.SizeInMetresHalf
                 + voxelMap.StorageMin;
 
-            var last = voxelMap.Storage.Size - 1;
+            var last = target.Storage.Size - 1;
             var min = Vector3I.Clamp(Vector3I.Floor(target.Center - radius), Vector3I.Zero, last);
             var max = Vector3I.Clamp(Vector3I.Floor(target.Center + radius), Vector3I.Zero, last);
             target.MinCell = min >> 5;
@@ -129,7 +135,7 @@ namespace OreDetectorGps
             var counts = new int[256];
             foreach (var target in targets)
             {
-                var storage = target.VoxelMap.Storage;
+                var storage = target.Storage;
                 if (storage == null || target.VoxelMap.MarkedForClose)
                     continue;
 
@@ -173,7 +179,7 @@ namespace OreDetectorGps
         // position of each rare material in it
         private void ReadCell(
             Target target,
-            VRage.ModAPI.IMyStorage storage,
+            IMyStorage storage,
             MyStorageData cache,
             Vector3[] sums,
             int[] counts,
